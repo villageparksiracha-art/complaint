@@ -347,24 +347,58 @@
         }
 
         // ดึงข้อมูลรายการเรื่องร้องเรียนล่าสุดจาก Google Apps Script
-        async function fetchComplaintsFromGAS(silent = false) {
-            if (isSyncing) return;
-            isSyncing = true;
+       async function fetchComplaintsFromGAS(client = false) {
+  if (isSyncing) return;
+  isSyncing = true;
 
-            try {
-                const separator = GAS_WEB_APP_URL.includes('?') ? '&' : '?';
-                const requestUrl = `${GAS_WEB_APP_URL}${separator}action=list&sheetId=${encodeURIComponent(GOOGLE_SHEET_ID)}&_t=${Date.now()}`;
+  try {
+    const separator = GAS_WEB_APP_URL.includes('?') ? '&' : '?';
+    const params = new URLSearchParams({
+      action: 'getComplaints',
+      sheetId: GOOGLE_SHEET_ID
+    });
+    const requestUrl = `${GAS_WEB_APP_URL}${separator}${params.toString()}`;
 
-                const response = await fetch(requestUrl, {
-                    method: 'GET',
-                    redirect: 'follow'
-                });
+    const response = await fetch(requestUrl, {
+      method: 'GET',
+      redirect: 'follow'
+    });
 
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
 
-                const result = await response.json();
+    const result = await response.json();
+    let rawItems = [];
+
+    if (Array.isArray(result)) {
+      rawItems = result;
+    } else if (result && Array.isArray(result.data)) {
+      rawItems = result.data;
+    } else if (result && Array.isArray(result.complaints)) {
+      rawItems = result.complaints;
+    } else if (result && Array.isArray(result.items)) {
+      rawItems = result.items;
+    }
+
+    const normalized = rawItems
+      .map(normalizeComplaintItem)
+      .filter((item) => item && item.id);
+
+    normalized.sort((a, b) => (b.createdTimestamp || 0) - (a.createdTimestamp || 0));
+    complaints = normalized;
+
+    updateStats();
+    renderComplaints();
+  } catch (err) {
+    console.error('ดึงข้อมูลจาก Google Apps Script ไม่สำเร็จ:', err);
+    if (!client) {
+      showToast('ไม่สามารถดึงข้อมูลฐานข้อมูลกลางได้ กรุณาลองใหม่อีกครั้ง', 'warning');
+    }
+  } finally {
+    isSyncing = false;
+  }
+}
                 let rawItems = [];
 
                 if (Array.isArray(result)) {
