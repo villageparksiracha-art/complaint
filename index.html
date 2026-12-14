@@ -400,7 +400,7 @@
         async function sendActionToGAS(action, payload) {
             try {
                 const response = await fetch(GAS_WEB_APP_URL, {
-                    method: 'POST',
+                    method: 'GET',
                     redirect: 'follow',
                     headers: {
                         'Content-Type': 'text/plain;charset=utf-8'
